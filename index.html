@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <!-- 針對機台/手機最佳化：禁止縮放 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>詐彈終結者 - 防詐騙打地鼠</title>
+  
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 自定義動畫 CSS -->
+  <style>
+    @keyframes smash {
+      0% { transform: rotate(60deg) translate(30px, -50px) scale(1.5); opacity: 0; }
+      15% { transform: rotate(70deg) translate(30px, -50px) scale(1.5); opacity: 1; }
+      35% { transform: rotate(-15deg) translate(0, 0) scale(1); opacity: 1; }
+      70% { transform: rotate(-15deg) translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: rotate(-30deg) translate(-20px, 10px) scale(0.8); opacity: 0; }
+    }
+    .animate-hammer-smash {
+      animation: smash 0.35s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+      transform-origin: 40px 100px;
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0) rotate(0); }
+      20% { transform: translate(-4px, 4px) rotate(-1deg); }
+      40% { transform: translate(4px, -4px) rotate(1deg); }
+      60% { transform: translate(-4px, -2px) rotate(-1deg); }
+      80% { transform: translate(4px, 2px) rotate(1deg); }
+    }
+    .animate-screen-shake {
+      animation: shake 0.2s ease-in-out;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 1; }
+      100% { transform: translateY(-40px) scale(1.2); opacity: 0; }
+    }
+    .animate-float-up {
+      animation: floatUp 0.5s ease-out forwards;
+    }
+    
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 防止點擊時出現藍色高光 */
+    * { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="min-h-screen bg-gray-900 flex items-center justify-center p-0 md:p-4 font-sans select-none overflow-hidden">
+
+  <!-- 機台畫面容器 -->
+  <div id="game-container" class="relative w-full h-[100dvh] md:h-[90vh] md:aspect-[9/16] md:max-w-[500px] md:h-auto md:rounded-[3rem] bg-gradient-to-br from-green-100 via-emerald-200 to-emerald-400 shadow-2xl flex flex-col border-0 md:border-[12px] border-emerald-900 overflow-hidden hide-scrollbar">
+    
+    <!-- 頂部計分板 -->
+    <div class="flex-none pt-8 pb-4 px-6 flex flex-col items-center">
+      <h1 class="text-5xl md:text-6xl font-black text-gray-900 drop-shadow-lg tracking-widest text-center mb-2">
+        詐彈終結者
+      </h1>
+      <div class="bg-white text-purple-800 text-lg md:text-xl font-bold px-5 py-1.5 rounded-full border-4 border-purple-200 shadow-md mb-6">
+        見一個，敲一個！
+      </div>
+
+      <div class="w-full flex justify-between items-center bg-gray-800 border-4 border-gray-900 rounded-2xl p-4 shadow-[0_8px_0_0_rgba(17,24,39,1)]">
+        <div class="flex flex-col items-center">
+          <span class="text-gray-400 text-sm font-bold tracking-widest mb-1">TIME</span>
+          <span id="time-display" class="font-mono text-3xl font-black text-white">30s</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <span class="text-cyan-400 text-sm font-bold tracking-widest mb-1">SCORE</span>
+          <span id="score-display" class="font-mono text-4xl text-green-400 bg-black px-6 py-1 rounded-lg border-inset border-2 border-gray-700 shadow-inner">000</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 遊戲洞口區域 (2x3) -->
+    <div class="flex-1 w-full bg-emerald-500 rounded-t-[3rem] p-6 border-t-8 border-emerald-600 shadow-[inset_0_10px_20px_rgba(0,0,0,0.2)] mt-auto relative">
+      <div id="holes-grid" class="grid grid-cols-2 grid-rows-3 gap-x-6 gap-y-10 h-full max-h-[600px] mt-4">
+        <!-- 洞口由 JS 動態生成以保持代碼簡潔 -->
+      </div>
+    </div>
+
+    <!-- 狀態覆蓋層 -->
+    <div id="overlay" class="absolute inset-0 bg-black/70 flex flex-col items-center justify-center z-[100] backdrop-blur-sm p-6">
+      <!-- 準備開始畫面 -->
+      <div id="start-screen" class="text-center bg-white w-full max-w-sm p-8 rounded-[2rem] border-[6px] border-emerald-500 shadow-2xl transform transition-transform hover:scale-105">
+        <div class="text-6xl mb-4">🔨</div>
+        <h2 class="text-3xl font-black text-gray-800 mb-6 leading-tight">防詐騙特訓<br/>準備開始！</h2>
+        <button id="start-btn" class="w-full bg-pink-500 hover:bg-pink-600 text-white text-3xl font-black py-5 px-8 rounded-2xl shadow-[0_8px_0_0_rgba(190,24,93,1)] active:shadow-none active:translate-y-[8px] transition-all">
+          開始挑戰
+        </button>
+      </div>
+
+      <!-- 結束結算畫面 (預設隱藏) -->
+      <div id="end-screen" class="hidden text-center bg-white w-full max-w-sm p-8 rounded-[2rem] border-[6px] border-yellow-400 shadow-2xl">
+        <h2 class="text-4xl font-black text-gray-800 mb-2">時間到！</h2>
+        <p class="text-xl text-gray-600 font-bold mb-6">
+          成功擊退 <span id="final-moles" class="text-purple-600 text-4xl">0</span> 個詐騙
+        </p>
+        <div class="bg-gray-100 rounded-xl p-4 mb-6">
+          <div class="text-sm text-gray-500 mb-1">最終得分</div>
+          <div id="final-score" class="text-5xl font-mono font-black text-green-500">0</div>
+        </div>
+        <button id="restart-btn" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white text-2xl font-black py-4 px-8 rounded-2xl shadow-[0_8px_0_0_rgba(4,120,87,1)] active:shadow-none active:translate-y-[8px] transition-all">
+          再玩一次
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 遊戲邏輯腳本 -->
+  <script>
+    const SCAM_TYPES = ['假投資', '假網購', '客服', 'ATM解除', '我是誰'];
+    
+    // DOM 元素參考
+    const gameContainer = document.getElementById('game-container');
+    const timeDisplay = document.getElementById('time-display');
+    const scoreDisplay = document.getElementById('score-display');
+    const overlay = document.getElementById('overlay');
+    const startScreen = document.getElementById('start-screen');
+    const endScreen = document.getElementById('end-screen');
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const finalScore = document.getElementById('final-score');
+    const finalMoles = document.getElementById('final-moles');
+    const holesGrid = document.getElementById('holes-grid');
+
+    // 遊戲狀態變數
+    let gameState = 'idle'; // idle, playing, gameover
+    let score = 0;
+    let timeLeft = 30;
+    let timerInterval = null;
+    let popInterval = null;
+    const holeStates = Array(6).fill().map(() => ({ active: false, hit: false, type: '' }));
+
+    // 1. 初始化網格 UI
+    function initGrid() {
+      holesGrid.innerHTML = '';
+      for (let i = 0; i < 6; i++) {
+        const holeHTML = `
+          <div class="relative flex justify-center items-end h-28 md:h-32 touch-none">
+            <!-- 地洞視覺 -->
+            <div class="absolute bottom-0 w-32 h-14 md:w-40 md:h-16 bg-emerald-800 rounded-[100%] shadow-[inset_0_8px_16px_rgba(0,0,0,0.7)]"></div>
+            
+            <!-- 炸彈本體 (包含觸控熱區) -->
+            <div class="absolute bottom-4 z-10 w-full flex justify-center">
+              <div 
+                id="bomb-${i}"
+                class="bomb-wrapper relative flex flex-col items-center transition-all duration-100 ease-in-out select-none cursor-pointer scale-y-50 scale-x-110 translate-y-8 opacity-0 pointer-events-none"
+                data-index="${i}"
+              >
+                <!-- 引線 -->
+                <div class="w-1.5 h-4 bg-gray-700"></div>
+                <!-- 炸彈外觀 -->
+                <div class="w-28 h-28 md:w-32 md:h-32 bg-purple-700 rounded-t-[3rem] rounded-b-2xl flex flex-col items-center pt-4 border-4 border-purple-950 shadow-[0_8px_0_0_rgba(59,7,100,1)] relative overflow-hidden">
+                  <div class="flex gap-5 mt-2">
+                    <div class="w-5 h-2 bg-purple-950 rotate-12 rounded-full"></div>
+                    <div class="w-5 h-2 bg-purple-950 -rotate-12 rounded-full"></div>
+                  </div>
+                  <div class="flex gap-6 mt-1">
+                    <div class="w-3 h-3 bg-purple-950 rounded-full"></div>
+                    <div class="w-3 h-3 bg-purple-950 rounded-full"></div>
+                  </div>
+                  <div class="w-8 h-3 border-t-4 border-purple-950 rounded-[50%] mt-3"></div>
+                  <!-- 標籤 -->
+                  <div id="label-${i}" class="absolute bottom-3 bg-white text-purple-900 text-sm md:text-base font-black px-3 py-0.5 rounded-lg border-2 border-purple-950 shadow-sm whitespace-nowrap">
+                    類型
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 地洞前擋板 -->
+            <div class="absolute -bottom-2 w-36 h-10 md:w-44 md:h-12 bg-emerald-600 rounded-[100%] z-20 pointer-events-none"></div>
+
+            <!-- 打擊特效 -->
+            <div id="hit-effect-${i}" class="hidden absolute inset-0 z-30 pointer-events-none">
+              <!-- 粉紅大槌 -->
+              <div class="absolute -top-16 -right-4 z-[60] animate-hammer-smash drop-shadow-2xl">
+                <div class="relative">
+                  <div class="w-24 h-14 bg-pink-500 rounded-xl border-b-4 border-pink-700 shadow-xl z-10 relative flex justify-center items-center overflow-hidden">
+                    <div class="w-full h-2 bg-pink-400 absolute top-2 opacity-50"></div>
+                    <div class="w-full h-2 bg-pink-400 absolute bottom-2 opacity-50"></div>
+                    <div class="w-full h-2 bg-pink-400 absolute top-6 opacity-50"></div>
+                  </div>
+                  <div class="w-5 h-20 bg-pink-200 border-r-4 border-pink-400 absolute top-12 left-10 -z-10 rounded-full shadow-inner"></div>
+                </div>
+              </div>
+              <!-- 爆炸 -->
+              <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-[70] text-7xl md:text-8xl">💥</div>
+              <!-- 分數 -->
+              <div class="absolute bottom-16 left-1/2 -translate-x-1/2 z-[80] text-3xl font-black text-yellow-300 drop-shadow-lg animate-float-up" style="-webkit-text-stroke: 1.5px #b45309;">+10</div>
+            </div>
+          </div>
+        `;
+        holesGrid.insertAdjacentHTML('beforeend', holeHTML);
+      }
+
+      // 綁定打擊事件
+      document.querySelectorAll('.bomb-wrapper').forEach(bomb => {
+        bomb.addEventListener('pointerdown', handleWhack);
+      });
+    }
+
+    // 2. 核心遊戲邏輯
+    function startGame() {
+      score = 0;
+      timeLeft = 30;
+      gameState = 'playing';
+      
+      // 更新 UI
+      updateScoreUI();
+      updateTimeUI();
+      timeDisplay.classList.remove('text-red-500', 'animate-pulse');
+      timeDisplay.classList.add('text-white');
+      
+      overlay.classList.add('hidden');
+      startScreen.classList.add('hidden');
+      endScreen.classList.add('hidden');
+
+      // 清除場上地雷
+      holeStates.forEach((state, i) => hideBomb(i, true));
+
+      // 啟動計時與地雷彈出
+      timerInterval = setInterval(updateTimer, 1000);
+      scheduleNextPop();
+    }
+
+    function endGame() {
+      gameState = 'gameover';
+      clearInterval(timerInterval);
+      clearTimeout(popInterval);
+      
+      // 清理場地
+      holeStates.forEach((state, i) => hideBomb(i, true));
+
+      // 顯示結算畫面
+      finalScore.textContent = score;
+      finalMoles.textContent = score / 10;
+      startScreen.classList.add('hidden');
+      endScreen.classList.remove('hidden');
+      overlay.classList.remove('hidden');
+    }
+
+    function updateTimer() {
+      timeLeft--;
+      updateTimeUI();
+      
+      if (timeLeft <= 5) {
+        timeDisplay.classList.remove('text-white');
+        timeDisplay.classList.add('text-red-500', 'animate-pulse');
+      }
+
+      if (timeLeft <= 0) {
+        endGame();
+      }
+    }
+
+    function scheduleNextPop() {
+      if (gameState !== 'playing') return;
+      
+      // 機率性收回現有地雷
+      holeStates.forEach((state, idx) => {
+        if (state.active && !state.hit && Math.random() > 0.4) {
+          hideBomb(idx);
+        }
+      });
+
+      // 找出空地洞
+      const emptyIndices = holeStates.map((s, i) => !s.active ? i : null).filter(i => i !== null);
+      
+      if (emptyIndices.length > 0) {
+        // 隨機彈出 1 或 2 個
+        const popCount = Math.random() > 0.7 ? 2 : 1;
+        for (let i = 0; i < popCount; i++) {
+          if (emptyIndices.length > 0) {
+            const randomIdx = Math.floor(Math.random() * emptyIndices.length);
+            const holeIndex = emptyIndices.splice(randomIdx, 1)[0];
+            const randomType = SCAM_TYPES[Math.floor(Math.random() * SCAM_TYPES.length)];
+            showBomb(holeIndex, randomType);
+          }
+        }
+      }
+
+      // 根據剩餘時間加快速度
+      const currentSpeed = Math.max(500, 1000 - (30 - timeLeft) * 15);
+      popInterval = setTimeout(scheduleNextPop, currentSpeed);
+    }
+
+    // 3. UI 操控函數
+    function showBomb(index, type) {
+      holeStates[index].active = true;
+      holeStates[index].hit = false;
+      holeStates[index].type = type;
+
+      const bombEl = document.getElementById(`bomb-${index}`);
+      document.getElementById(`label-${index}`).textContent = type;
+      
+      bombEl.classList.remove('scale-y-50', 'scale-x-110', 'translate-y-8', 'opacity-0', 'pointer-events-none');
+      bombEl.classList.add('scale-100', 'opacity-100', 'translate-y-0', 'hover:scale-105', 'pointer-events-auto');
+    }
+
+    function hideBomb(index, immediate = false) {
+      holeStates[index].active = false;
+      const bombEl = document.getElementById(`bomb-${index}`);
+      
+      bombEl.classList.remove('scale-100', 'opacity-100', 'translate-y-0', 'hover:scale-105', 'pointer-events-auto');
+      bombEl.classList.add('scale-y-50', 'scale-x-110', 'translate-y-8', 'opacity-0', 'pointer-events-none');
+    }
+
+    function handleWhack(e) {
+      e.preventDefault(); // 防止滾動等原生事件
+      const index = parseInt(e.currentTarget.dataset.index);
+      const state = holeStates[index];
+
+      if (gameState !== 'playing' || !state.active || state.hit) return;
+
+      // 標記為已擊中
+      state.hit = true;
+
+      // 1. 畫面震動
+      gameContainer.classList.add('animate-screen-shake');
+      setTimeout(() => gameContainer.classList.remove('animate-screen-shake'), 200);
+
+      // 2. 加分
+      score += 10;
+      updateScoreUI();
+
+      // 3. 觸發打擊特效
+      const effectEl = document.getElementById(`hit-effect-${index}`);
+      effectEl.classList.remove('hidden');
+
+      // 4. 隱藏地雷 (加上動畫過渡時間)
+      hideBomb(index);
+
+      // 5. 動畫結束後清理特效
+      setTimeout(() => {
+        effectEl.classList.add('hidden');
+      }, 350);
+    }
+
+    function updateScoreUI() {
+      scoreDisplay.textContent = score.toString().padStart(3, '0');
+    }
+
+    function updateTimeUI() {
+      timeDisplay.textContent = `${timeLeft}s`;
+    }
+
+    // 4. 綁定按鈕與初始化
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+    
+    // 初次載入
+    initGrid();
+
+  </script>
+</body>
+</html>
